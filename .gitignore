@@ -1,0 +1,23 @@
+# C++
+*.o
+*.obj
+*.lo
+*.slo
+*.gch
+*.pch
+*.so
+*.a
+*.lib
+*.out
+*.exe
+
+# Build directories
+build/
+cmake-build-*/
+CMakeCache.txt
+cmake_install.cmake
+
+# Linux
+.fuse_hidden*
+.directory
+.Trash-*

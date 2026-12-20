@@ -1,28 +1,34 @@
-#include "ittop/protocol.hpp"
+#include "ittop/net/tcp_server.hpp"
+#include <chrono>
 #include <iostream>
+#include <thread>
 
 int main() {
-  ittop::Packet hello;
-  hello.type = ittop::type_to_string(ittop::PacketType::HELLO);
-  hello.sender_id = "1205";
-  hello.nickname = "Ivan";
-  hello.payload = "";
+  ittop::net::TcpServer srv;
+  srv.open();
+  srv.set_reuse_addr(true);
+  srv.bind(49500);
+  srv.listen();
+  srv.set_accept_timeout(std::chrono::milliseconds(3000));
 
-  std::string s = ittop::to_string(hello);
-  std::cout << "to_string: " << s << "\n";
+  std::thread client_thread([]() {
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    ittop::net::TcpClient c;
+    c.open();
+    if (c.connect("127.0.0.1", 49500, std::chrono::milliseconds(1000))) {
+      c.send_all("hello\n");
+    }
+  });
 
-  auto p = ittop::parse(s);
-  std::cout << "parse: " << (p ? "OK" : "FAIL") << "\n";
+  if (auto accepted = srv.accept()) {
+    accepted->set_receive_timeout(std::chrono::milliseconds(1000));
+    auto line = accepted->recv_line();
+    std::cout << "accepted, line: " << (line ? *line : std::string("<none>"))
+              << "\n";
+  } else {
+    std::cout << "timeout\n";
+  }
 
-  std::string msg = "ITTOP|1|MSG|1205|Ivan|Привет, это личное сообщение!\n";
-  auto pm = ittop::parse(msg);
-  if (pm)
-    std::cout << "MSG payload: [" << pm->payload << "]\n";
-
-  std::cout << "мусор: " << (ittop::parse("garbage") ? "OK" : "FAIL") << "\n";
-  std::cout << "без ITTOP: "
-            << (ittop::parse("FOO|1|HELLO|1205|Ivan|") ? "OK" : "FAIL") << "\n";
-  std::cout << "мало |: " << (ittop::parse("ITTOP|1|MSG|1205") ? "OK" : "FAIL")
-            << "\n";
+  client_thread.join();
   return 0;
 }
